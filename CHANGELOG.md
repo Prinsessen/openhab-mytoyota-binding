@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.9.13 — not released yet (built 2026-11-29)
+## 1.9.13 — 2026-11-29
 
 - **`lastCommandResult` says when the car refused a command.** The cloud answers a remote command
   `000000` - or with no return code at all, shown as "Success" - before the car has tried it. When the

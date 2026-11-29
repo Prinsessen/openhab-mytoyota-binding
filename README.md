@@ -47,6 +47,7 @@ older JAR, remove it first.
 
 | release | file | sha256 |
 |---|---|---|
+| 1.9.13 | `org.openhab.binding.mytoyota-1.9.13.jar` | `ef9bc0e9d967de597372c019abf8bb9653e4e9cbf9ff20ad0c7fc9c8cf2d254b` |
 | 1.9.12 | `org.openhab.binding.mytoyota-1.9.12.jar` | `e98abfbe44a2c0f90269386b41bb85ae361059c4b8f98c53bac75320c64646d2` |
 | 1.9.11 | `org.openhab.binding.mytoyota-1.9.11.jar` | `7f3537b5685b9bc2d1a4c7304eac88d855272860bf4429ec8b57afe94ceef1f7` |
 | 1.9.10 | `org.openhab.binding.mytoyota-1.9.10.jar` | `315844299ecc6809c897a281e8f45fd2004f2d80b78ed15d9e69e1ee0562f040` |
