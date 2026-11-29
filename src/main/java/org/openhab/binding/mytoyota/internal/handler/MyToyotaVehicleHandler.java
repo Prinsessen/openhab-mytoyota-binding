@@ -422,6 +422,9 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
                         + (msg == null ? "" : " (" + msg + ")");
                 logger.info("Remote command on {}: {}", shortVin(), result);
                 updateState(CHANNEL_CONTROL_LAST_RESULT, new StringType(result));
+                if (code == null || "000000".equals(code)) {
+                    commandAccepted(label, Instant.now());   // the car may still refuse it - see updateNotifications
+                }
                 if (channel != null && expected instanceof State expectedState && "000000".equals(code)) {
                     updateState(channel, expectedState);   // accepted: show it now, the repoll confirms or corrects
                 }
@@ -1099,7 +1102,17 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
      */
     private String lastNotificationId = "";
 
-    private void updateNotifications(JsonObject resp) {
+    /** The last command the cloud accepted, while the car's refusal may still come (CarRefusal.WINDOW). */
+    private record PendingCommand(String label, Instant sentAt) {
+    }
+
+    private volatile @Nullable PendingCommand pendingCommand;
+
+    void commandAccepted(String label, Instant sentAt) {
+        pendingCommand = new PendingCommand(label, sentAt);
+    }
+
+    void updateNotifications(JsonObject resp) {
         JsonElement pl = resp.get("payload");
         JsonObject first = null;
         if (pl != null && pl.isJsonArray() && !pl.getAsJsonArray().isEmpty() && pl.getAsJsonArray().get(0).isJsonObject()) {
@@ -1139,6 +1152,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
                 shown++;
             }
         }
+        reportRefusal(list);
         updateState(CHANNEL_NOTIFY_UNREAD, new DecimalType(unread));
         updateState(CHANNEL_NOTIFY_RECENT, recent.length() == 0 ? UnDefType.UNDEF : new StringType(recent.toString()));
         if (list.isEmpty() || !list.get(0).isJsonObject()) {
@@ -1158,6 +1172,42 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
         logger.info("Notification for {}: {}", shortVin(), message);
     }
 
+    /**
+     * "000000" or no return code means the cloud took the command, not that the car did it. When the car cannot
+     * (no charging plan for Charge Now, a key inside, driving, ...), its only answer is a notification minutes
+     * later; lastCommandResult then says so instead of keeping "Success" (forum thread 170453 #15-16).
+     */
+    private void reportRefusal(JsonArray list) {
+        PendingCommand pending = pendingCommand;
+        if (pending == null) {
+            return;
+        }
+        List<CarRefusal.Notice> notices = new ArrayList<>();
+        for (JsonElement el : list) {
+            if (!el.isJsonObject()) {
+                continue;
+            }
+            String when = string(el.getAsJsonObject(), "notificationDate");
+            if (when == null) {
+                continue;
+            }
+            try {
+                notices.add(new CarRefusal.Notice(Instant.parse(when), cleanMessage(string(el.getAsJsonObject(), "message"))));
+            } catch (DateTimeParseException e) {
+                // a notification without a readable time cannot be matched to a command
+            }
+        }
+        String refusal = CarRefusal.find(pending.sentAt(), notices);
+        if (refusal != null) {
+            pendingCommand = null;
+            String result = pending.label() + ": refused by the car (" + refusal + ")";
+            logger.info("Remote command on {}: {}", shortVin(), result);
+            updateState(CHANNEL_CONTROL_LAST_RESULT, new StringType(result));
+        } else if (Instant.now().isAfter(pending.sentAt().plus(CarRefusal.WINDOW))) {
+            pendingCommand = null;   // no refusal came: the command stands
+        }
+    }
+
     /** "Dream Catcher II : text", "Dream Catcher II: text" or "<VIN>: text" become "text". */
     private String cleanMessage(@Nullable String raw) {
         if (raw == null) {
@@ -1175,7 +1225,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
                 text = text.substring(colon + 1).trim();
             }
         }
-        return text.replace(vin, "the car");
+        return vin.isEmpty() ? text : text.replace(vin, "the car");   // an empty VIN would match between every letter
     }
 
     /**

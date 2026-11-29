@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.9.13 — not released yet (built 2026-11-29)
+
+- **`lastCommandResult` says when the car refused a command.** The cloud answers a remote command
+  `000000` - or with no return code at all, shown as "Success" - before the car has tried it. When the
+  car then cannot do it (Charge Now without a charging plan, a key inside the car, the car being driven,
+  the 20-minute climate limit), its only answer is a notification minutes later, and
+  `lastCommandResult` kept saying "Success" (forum thread #15-16). The binding now remembers the last
+  accepted command, and a refusal among the notifications within 15 minutes of it replaces the result:
+  `charge-now: refused by the car (There was an error while processing your request. ...)`. Confirmations
+  ("The vehicle is now locked") and status messages are left alone; it is reported once.
+- Unit tests: `CarRefusalTest` (every refusal text the bZ4X has sent, confirmations, the time window)
+  and `CommandRefusalTest` (the handler: refused once, not at every poll; an old error is not the answer
+  to a new command).
+
 ## 1.9.12 — 2026-11-03
 
 - **The account comes back by itself after a network outage.** A vehicle's failed poll takes the
