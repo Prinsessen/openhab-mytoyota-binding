@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.9.14 — unreleased
+
+After a pass through pytoyoda 6.1.0-7.0.3 (December 2026).
+
+- **A window that is open a little counts as open.** The cloud reports it as `partialOpen`, a word the
+  binding did not know, so `status#anyWindowOpen` said CLOSED (doors, trunk and hood the same way).
+  `windows#...` still shows the cloud's own word (pytoyoda #356).
+- **The wake for a fresh state of charge uses the app's present route**,
+  `/v2/remote/electric/realtime-status` (pytoyoda #337). The old route still answers Success, but the
+  test car has stayed silent after it for hours while charging. If the cloud refuses the new route for
+  an account (403 or 404), the binding goes back to the old one and says so in the log.
+- **`control#chargeReservation` sends the words of a single charge** (`SET_CHARGING_START_TIME` or
+  `SET_CHARGING_END_TIME`), not those of the weekly schedules (pytoyoda #340). It is therefore a start
+  (`SUNDAY 03:00`, `SUNDAY start 03:00`) or an end (`SUNDAY end 07:00`); **a window
+  (`SUNDAY 03:00-07:00`) is no longer accepted** and says so on `lastCommandResult`. Still untested on a car.
+- **`lastCommandResult` reads `ReturnCode` too**, as the electric commands can spell it; it showed
+  "no return code" (pytoyoda #340).
+- Unit tests: `PytoyodaSevenTest` (9 tests, one or more for each of the four).
+
 ## 1.9.13 — 2026-11-29
 
 - **`lastCommandResult` says when the car refused a command.** The cloud answers a remote command

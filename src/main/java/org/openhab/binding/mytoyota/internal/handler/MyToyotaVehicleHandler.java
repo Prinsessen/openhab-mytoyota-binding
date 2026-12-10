@@ -117,6 +117,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
     /** False for a full hybrid or a combustion car: there is no traction battery the cloud reports on. */
     private boolean electricCapable = true;
     private String electricEndpoint = MyToyotaApiClient.ENDPOINT_ELECTRIC_STATUS;
+    private String realtimeEndpoint = MyToyotaApiClient.ENDPOINT_ELECTRIC_REALTIME;
     private final Map<String, Integer> readFailures = new HashMap<>();
     private final Map<String, Instant> readRetryAt = new HashMap<>();
     private int pollAttempted;
@@ -315,7 +316,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
                     JsonObject body = chargeReservation(command.toString());
                     if (body == null) {
                         updateState(CHANNEL_CONTROL_LAST_RESULT, new StringType("charge-reservation: \""
-                                + command + "\" is not DAY HH:MM or DAY HH:MM-HH:MM"));
+                                + command + "\" is not DAY HH:MM, DAY start HH:MM or DAY end HH:MM"));
                     } else {
                         sendRemote(MyToyotaApiClient.ENDPOINT_ELECTRIC_COMMAND, body, "charge-reservation");
                     }
@@ -416,7 +417,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
             }
             try {
                 JsonObject r = client.post(endpoint, vin, body);
-                String code = string(payload(r), "returnCode");
+                String code = returnCode(r);
                 String msg = firstMessage(r);
                 String result = label + ": " + (code == null ? "no return code" : code)
                         + (msg == null ? "" : " (" + msg + ")");
@@ -457,6 +458,13 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
                 }
             }
         });
+    }
+
+    /** The cloud's return code; the electric command endpoint can spell it "ReturnCode" (pytoyoda #340). */
+    static @Nullable String returnCode(JsonObject resp) {
+        JsonObject p = object(resp, "payload");
+        String code = string(p, "returnCode");
+        return code != null ? code : string(p, "ReturnCode");
     }
 
     private static @Nullable String firstMessage(JsonObject resp) {
@@ -683,7 +691,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
             return;
         }
         try {
-            JsonObject r = client.post(MyToyotaApiClient.ENDPOINT_ELECTRIC_REALTIME, vin);
+            JsonObject r = postRealtime(client);
             if (full) {
                 client.post(MyToyotaApiClient.ENDPOINT_REFRESH_STATUS, vin);
             }
@@ -691,12 +699,32 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
             wakeIssuedAt = lastWake;
             repollsLeft = REPOLLS_AFTER_WAKE;
             updateState(CHANNEL_CONTROL_LAST_WAKE, new DateTimeType(ZonedDateTime.now()));
-            String code = string(payload(r), "returnCode");
+            String code = returnCode(r);
             if (code != null && !"000000".equals(code)) {
                 logger.debug("Wake of {} answered returnCode {}", shortVin(), code);
             }
         } catch (MyToyotaApiException e) {
             logger.debug("Wake of {} failed: {}", shortVin(), e.getMessage());
+        }
+    }
+
+    /**
+     * The wake for a fresh state of charge, on the route the app uses since autumn 2026 (pytoyoda #337, 6.1.0).
+     * The route before it still answers Success, but on 2026-10-05 the test car reported after none of six such wakes.
+     * Should the cloud refuse the new route for an account (403 or 404), the old one is used from then on.
+     */
+    JsonObject postRealtime(MyToyotaApiClient client) throws MyToyotaApiException {
+        try {
+            return client.post(realtimeEndpoint, vin);
+        } catch (MyToyotaApiException e) {
+            if ((e.getStatusCode() == 403 || e.getStatusCode() == 404)
+                    && MyToyotaApiClient.ENDPOINT_ELECTRIC_REALTIME.equals(realtimeEndpoint)) {
+                logger.info("Wake of {} answered {} on {}; using {} from now on", shortVin(), e.getStatusCode(),
+                        realtimeEndpoint, MyToyotaApiClient.ENDPOINT_ELECTRIC_REALTIME_V1);
+                realtimeEndpoint = MyToyotaApiClient.ENDPOINT_ELECTRIC_REALTIME_V1;
+                return client.post(realtimeEndpoint, vin);
+            }
+            throw e;
         }
     }
 
@@ -806,13 +834,18 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
     }
 
     /**
-     * {"command":"RESERVE_CHARGE","reservationCharge":{...}} from "SUNDAY 03:00" (chargeType startOnly) or
-     * "SUNDAY 03:00-07:00" (startEnd), after pytoyoda's NextChargeSettings (4.2.0). Days may be written in
-     * full or as three letters, in any case. Null when the text is not understood.
+     * {"command":"RESERVE_CHARGE","reservationCharge":{...}} from "SUNDAY 03:00" or "SUNDAY start 03:00" (charging
+     * starts then) or "SUNDAY end 07:00" (done by then), the words battery#nextChargingEvent reads back. Days may be
+     * written in full or as three letters, in any case. Null when the text is not understood.
+     *
+     * The event is a start or an end, never both: until 1.9.14 this sent chargeType "startOnly"/"startEnd", the
+     * words of the weekly schedules, and took a window; pytoyoda #340 (6.1.0) separated the two. Untested on a car.
      */
     static @Nullable JsonObject chargeReservation(String text) {
         java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("\\s*([A-Za-z]+)\\s+(\\d{1,2}):(\\d{2})(?:\\s*-\\s*(\\d{1,2}):(\\d{2}))?\\s*").matcher(text);
+                .compile("\\s*([A-Za-z]+)\\s+(?:(start|end)\\s+)?(\\d{1,2}):(\\d{2})\\s*",
+                        java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(text);
         if (!m.matches()) {
             return null;
         }
@@ -823,27 +856,18 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
                 day = n;
             }
         }
-        int sh = Integer.parseInt(m.group(2)), sm = Integer.parseInt(m.group(3));
-        if (day == null || sh > 23 || sm > 59) {
+        int hour = Integer.parseInt(m.group(3)), minute = Integer.parseInt(m.group(4));
+        if (day == null || hour > 23 || minute > 59) {
             return null;
         }
+        boolean end = "end".equalsIgnoreCase(m.group(2));
+        JsonObject time = new JsonObject();
+        time.addProperty("hour", hour);
+        time.addProperty("minute", minute);
         JsonObject res = new JsonObject();
-        res.addProperty("chargeType", m.group(4) == null ? "startOnly" : "startEnd");
+        res.addProperty("chargeType", end ? "SET_CHARGING_END_TIME" : "SET_CHARGING_START_TIME");
         res.addProperty("day", day);
-        JsonObject st = new JsonObject();
-        st.addProperty("hour", sh);
-        st.addProperty("minute", sm);
-        res.add("startTime", st);
-        if (m.group(4) != null) {
-            int eh = Integer.parseInt(m.group(4)), em = Integer.parseInt(m.group(5));
-            if (eh > 23 || em > 59) {
-                return null;
-            }
-            JsonObject et = new JsonObject();
-            et.addProperty("hour", eh);
-            et.addProperty("minute", em);
-            res.add("endTime", et);
-        }
+        res.add(end ? "endTime" : "startTime", time);
         JsonObject body = new JsonObject();
         body.addProperty("command", "RESERVE_CHARGE");
         body.add("reservationCharge", res);
@@ -938,7 +962,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
         updateState(CHANNEL_LOCATION_REPORTED, dateTime(string(p, "lastTimestamp")));
     }
 
-    private void updateVehicleStatus(JsonObject resp) {
+    void updateVehicleStatus(JsonObject resp) {
         JsonObject p = payload(resp);
         String overall = string(p, "overallStatus");
         updateState(CHANNEL_STATUS_OVERALL, overall == null ? UnDefType.UNDEF : new StringType(overall));
@@ -962,7 +986,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
                 }
                 String open = nested(door, "openStatus", "status");
                 if (open != null && !"hood".equals(e.getKey()) && !"rearBack".equals(e.getKey())) {
-                    anyOpen |= "open".equalsIgnoreCase(open);
+                    anyOpen |= isOpen(open);
                 }
             }
             updateState(CHANNEL_STATUS_LOCKED, anyLockKnown ? OnOffType.from(allLocked) : UnDefType.UNDEF);
@@ -1004,7 +1028,7 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
             boolean anyOpen = false;
             for (Map.Entry<String, JsonElement> e : windows.entrySet()) {
                 if (e.getValue().isJsonObject()) {
-                    anyOpen |= "open".equalsIgnoreCase(string(e.getValue().getAsJsonObject(), "status"));
+                    anyOpen |= isOpen(string(e.getValue().getAsJsonObject(), "status"));
                 }
             }
             updateState(CHANNEL_STATUS_WINDOW_OPEN, anyOpen ? OpenClosedType.OPEN : OpenClosedType.CLOSED);
@@ -1927,9 +1951,16 @@ public class MyToyotaVehicleHandler extends BaseThingHandler {
         }
     }
 
+    /**
+     * Open, or open a little: the cloud reports a window that is not quite shut as "partialOpen" (pytoyoda #356),
+     * which until 1.9.14 counted as closed here.
+     */
+    static boolean isOpen(@Nullable String status) {
+        return "open".equalsIgnoreCase(status) || "partialOpen".equalsIgnoreCase(status);
+    }
+
     private static State openClosed(@Nullable String status) {
-        return status == null ? UnDefType.UNDEF
-                : "open".equalsIgnoreCase(status) ? OpenClosedType.OPEN : OpenClosedType.CLOSED;
+        return status == null ? UnDefType.UNDEF : isOpen(status) ? OpenClosedType.OPEN : OpenClosedType.CLOSED;
     }
 
     private String shortVin() {

@@ -210,7 +210,7 @@ draws either the latest trip or the picked one: `trip-map.html?prefix=Car_Trip_S
 | channel | type | |
 |---|---|---|
 | `status#locked` | Switch | ON when every door reports locked |
-| `status#anyDoorOpen`, `anyWindowOpen`, `trunkOpen`, `hoodOpen` | Contact | |
+| `status#anyDoorOpen`, `anyWindowOpen`, `trunkOpen`, `hoodOpen` | Contact | OPEN also when it is only partly open |
 | `status#hazardLights` | Switch | |
 | `status#overall` | String | `ok` or `warning` |
 | `status#warnings` | Number | how many items on the app's status page are red (unlocked or open doors, open windows). Not the health warnings |
@@ -223,7 +223,7 @@ draws either the latest trip or the picked one: `trip-map.html?prefix=Car_Trip_S
 | `doors#driverLocked`, `driverOpen` … for `driver`, `passenger`, `rearLeft`, `rearRight`, `rearBack` (trunk) | Switch / Contact | |
 | `doors#hoodOpen` | Contact | |
 | `doors#rearSeatReminder` | String | `ok`, `notDetected`, or `warning: …` |
-| `windows#driver` … `windows#rearRight` | String | `close`, `open`, `unknown` (cars with fixed rear windows report unknown) |
+| `windows#driver` … `windows#rearRight` | String | `close`, `open`, `partialOpen`, `unknown` (cars with fixed rear windows report unknown) |
 | `lights#hazard`, `tail`, `head` | Switch | |
 
 ### health
@@ -280,7 +280,7 @@ Always present:
 | `control#climateTemperature` | Number:Temperature | target for the next start; seeded from the car's saved setting |
 | `control#climateDuration` | Number:Time | minutes the climate runs; seeded from the car |
 | `control#chargeNow` | Switch | ON starts charging now while plugged in, overriding the car's own schedule |
-| `control#chargeReservation` | String | **untested on a car** (advanced). Sets the next charge: `SUNDAY 03:00` starts then, `SUNDAY 03:00-07:00` charges in that window; days in full or three letters. Sent as `RESERVE_CHARGE` after pytoyoda's model. Read back on `battery#nextChargingEvent` where the car reports it. **Do not use it alongside a wallbox that decides when to charge** - a reservation in the car can make it refuse the current |
+| `control#chargeReservation` | String | **untested on a car** (advanced). Sets the next charge: `SUNDAY 03:00` (or `SUNDAY start 03:00`) starts then, `SUNDAY end 07:00` is done by then - a start or an end, not both; days in full or three letters. Sent as `RESERVE_CHARGE` after pytoyoda's model. Read back on `battery#nextChargingEvent` where the car reports it. **Do not use it alongside a wallbox that decides when to charge** - a reservation in the car can make it refuse the current |
 | `control#lastCommandResult` | String | last command and the cloud's return code, e.g. `door-lock: 000000 (Success)` |
 | `control#lastWake`, `lastPoll` | DateTime | bookkeeping |
 
@@ -336,9 +336,9 @@ later, so the state channels show what the car actually did. A car may refuse:
 for example a lock with the key fob inside is accepted by the cloud and
 refused by the car, and the reason appears on `notifications#latest`.
 
-Not covered: the car's own charging schedule (`RESERVE_CHARGE`,
-`SET_CHARGING_TIME`). The request model is known but has not been tried on a
-car.
+Not covered: changing the car's own weekly charging schedules and its daily
+charging time (`SET_CHARGING_TIME`). The next single charge can be set with
+`control#chargeReservation`, which has not been tried on a car.
 
 ---
 

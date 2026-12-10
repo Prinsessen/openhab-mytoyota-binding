@@ -76,7 +76,10 @@ public class MyToyotaApiClient {
      * answers for the test car, so it stays first and this is the fallback a 403 switches to.
      */
     public static final String ENDPOINT_ELECTRIC_STATUS_V2 = "/v1/vehicle/electric/status";
-    public static final String ENDPOINT_ELECTRIC_REALTIME = "/v1/global/remote/electric/realtime-status";
+    /** POST, no body: asks the car for a fresh state of charge. The app moved here in autumn 2026 (pytoyoda #337) */
+    public static final String ENDPOINT_ELECTRIC_REALTIME = "/v2/remote/electric/realtime-status";
+    /** The route before that; it still answers, and is the fallback when the new one is refused */
+    public static final String ENDPOINT_ELECTRIC_REALTIME_V1 = "/v1/global/remote/electric/realtime-status";
     public static final String ENDPOINT_REFRESH_STATUS = "/v1/remote/status";
     public static final String ENDPOINT_LOCATION = "/v1/location";
     public static final String ENDPOINT_TELEMETRY = "/v3/telemetry";

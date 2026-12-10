@@ -593,7 +593,7 @@
 	<channel-type id="window-state">
 		<item-type>String</item-type>
 		<label>Window</label>
-		<description>close, open or unknown (some cars do not report the rear windows).</description>
+		<description>close, open, partialOpen or unknown (some cars do not report the rear windows).</description>
 		<state readOnly="true"/>
 	</channel-type>
 
@@ -770,7 +770,7 @@
 	<channel-type id="charge-reservation" advanced="true">
 		<item-type>String</item-type>
 		<label>Reserve Next Charge</label>
-		<description>UNTESTED on a car. Sets the car's next charge: "SUNDAY 03:00" starts then, "SUNDAY 03:00-07:00" charges in that window. A schedule in the car can make it refuse to charge when a wallbox switches on outside it.</description>
+		<description>UNTESTED on a car. Sets the car's next charge: "SUNDAY 03:00" starts then, "SUNDAY end 07:00" is done by then. A schedule in the car can make it refuse to charge when a wallbox switches on outside it.</description>
 	</channel-type>
 
 </thing:thing-descriptions>
