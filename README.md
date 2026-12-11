@@ -47,6 +47,7 @@ older JAR, remove it first.
 
 | release | file | sha256 |
 |---|---|---|
+| 1.9.14 | `org.openhab.binding.mytoyota-1.9.14.jar` | `fe8c7c84843f320df3530eaca97ced296f49a8a07c36dbbd342868ef523df8b2` |
 | 1.9.13 | `org.openhab.binding.mytoyota-1.9.13.jar` | `ef9bc0e9d967de597372c019abf8bb9653e4e9cbf9ff20ad0c7fc9c8cf2d254b` |
 | 1.9.12 | `org.openhab.binding.mytoyota-1.9.12.jar` | `e98abfbe44a2c0f90269386b41bb85ae361059c4b8f98c53bac75320c64646d2` |
 | 1.9.11 | `org.openhab.binding.mytoyota-1.9.11.jar` | `7f3537b5685b9bc2d1a4c7304eac88d855272860bf4429ec8b57afe94ceef1f7` |
@@ -410,7 +411,7 @@ different colours. Copy it to openHAB's `html/` folder and embed it with
 |---|---|
 | login, discovery, all reads (battery, telemetry, location, status, doors/windows/lights, health, climate, notifications) | verified |
 | capability channels created from the car's flags | verified (trunk, buzzer, defrost, seat and steering heaters appeared; engine, headlights, windows did not) |
-| wake (`control#refresh`, `wakeWhileCharging`) | verified: fresh state of charge within 45 s, door state within 15 s |
+| wake (`control#refresh`, `wakeWhileCharging`) | verified: 29 of 29 wakes over a night charge answered within 8-11 s (1.9.14), door state within 15 s |
 | `control#lock` | verified, including the car refusing it with the key fob inside, reported on `notifications#latest` |
 | trips, service history | code from pytoyoda's model; the test car had no trips yet when released |
 | `control#trunkLock` (unlock) | verified |
