@@ -282,7 +282,7 @@ Always present:
 | `control#climateDuration` | Number:Time | minutes the climate runs; seeded from the car |
 | `control#chargeNow` | Switch | ON starts charging now while plugged in, overriding the car's own schedule |
 | `control#chargeReservation` | String | **untested on a car** (advanced). Sets the next charge: `SUNDAY 03:00` (or `SUNDAY start 03:00`) starts then, `SUNDAY end 07:00` is done by then - a start or an end, not both; days in full or three letters. Sent as `RESERVE_CHARGE` after pytoyoda's model. Read back on `battery#nextChargingEvent` where the car reports it. **Do not use it alongside a wallbox that decides when to charge** - a reservation in the car can make it refuse the current |
-| `control#lastCommandResult` | String | last command and the cloud's return code, e.g. `door-lock: 000000 (Success)` |
+| `control#lastCommandResult` | String | last command and the cloud's return code, e.g. `door-lock: 000000 (Success)`. If the car refuses it within 15 minutes: `climate-start: refused by the car (…)` |
 | `control#lastWake`, `lastPoll` | DateTime | bookkeeping |
 
 Created per car from its capabilities (absent otherwise):
@@ -317,6 +317,12 @@ is current for a charging automation). Every wake draws on the 12 V battery;
 the binding never wakes the car on every poll, and you should not automate the
 refresh every minute. Remote commands wake the car as well.
 
+Since 1.9.14 the wake uses the route the app uses now
+(`/v2/remote/electric/realtime-status`). On the old one the cloud said Success
+while the test car could stay silent for hours; the binding only goes back to
+it if the cloud refuses the new one. If you read the state of charge another
+way (a CAN tracker, a wallbox), set `wakeWhileCharging=0` and spare the modem.
+
 ---
 
 ## Remote commands and capability channels
@@ -335,7 +341,8 @@ A command is acknowledged by the cloud (return code `000000` = accepted, shown
 on `control#lastCommandResult`) and followed by a confirming poll 45 seconds
 later, so the state channels show what the car actually did. A car may refuse:
 for example a lock with the key fob inside is accepted by the cloud and
-refused by the car, and the reason appears on `notifications#latest`.
+refused by the car. The reason appears on `notifications#latest`, and when it
+arrives within 15 minutes also on `control#lastCommandResult`.
 
 Not covered: changing the car's own weekly charging schedules and its daily
 charging time (`SET_CHARGING_TIME`). The next single charge can be set with
@@ -413,9 +420,11 @@ different colours. Copy it to openHAB's `html/` folder and embed it with
 | capability channels created from the car's flags | verified (trunk, buzzer, defrost, seat and steering heaters appeared; engine, headlights, windows did not) |
 | wake (`control#refresh`, `wakeWhileCharging`) | verified: 29 of 29 wakes over a night charge answered within 8-11 s (1.9.14), door state within 15 s |
 | `control#lock` | verified, including the car refusing it with the key fob inside, reported on `notifications#latest` |
-| trips, service history | code from pytoyoda's model; the test car had no trips yet when released |
-| `control#trunkLock` (unlock) | verified |
-| unlock, hazard, horn, find, climate start/stop and options, charge now, buzzer, charge reservation | same request shape as the app (the reservation: as pytoyoda sends it); not yet exercised on a car |
+| trips with the route, service history | verified: 118 trips in 30 days; 12 of the newest 13 came with a route |
+| unlock, `control#trunkLock` both ways, climate start and stop, horn, hazard lights on | verified: carried out and confirmed by the car's own message. The hazard lights go off by themselves |
+| hazard lights off, find vehicle | not offered by this car: the cloud answers `CTP-REMOTE-40006` |
+| charge now | accepted by the cloud, refused by the car when it has no charging plan; never seen to start a charge |
+| buzzer, charge reservation | same request shape as the app (the reservation: as pytoyoda sends it); not yet exercised on a car |
 | Lexus, Subaru | same service, different realm; untested |
 
 | | Toyota RAV4 plug-in hybrid 2025 (forum report, 2026-09-23) |

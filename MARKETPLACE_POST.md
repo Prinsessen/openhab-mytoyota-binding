@@ -33,7 +33,7 @@ e-mail and password.
 |----|----|----|
 | `brand` | `T` | `T` Toyota, `L` Lexus, `S` Subaru |
 | `pollInterval` | 5 | Minutes between reads. Reads fetch what the cloud holds; they do **not** wake the car |
-| `wakeWhileCharging` | 10 | While charging, ask the car for a fresh state of charge at most every N minutes (0 = never) |
+| `wakeWhileCharging` | 10 | While charging, ask the car for a fresh state of charge at most every N minutes (0 = never; use 0 if you read the state of charge another way) |
 
 ---
 
@@ -59,11 +59,11 @@ e-mail and password.
 | Channel | Type | Description |
 |----|----|----|
 | `status#locked` | Switch | ON when every door reports locked |
-| `status#anyDoorOpen` / `anyWindowOpen` / `trunkOpen` / `hoodOpen` | Contact | Summaries |
+| `status#anyDoorOpen` / `anyWindowOpen` / `trunkOpen` / `hoodOpen` | Contact | Summaries; OPEN also when something is only partly open |
 | `status#overall` / `status#warnings` | String / Number | `ok` or a warning state; the number of red marks in the app |
 | `doors#driverLocked`, `driverOpen`, `passenger…`, `rearLeft…`, `rearRight…`, `rearBack…` | Switch / Contact | Lock and open state of every door and the trunk |
 | `doors#hoodOpen`, `doors#rearSeatReminder` | Contact / String | Hood, rear seat reminder |
-| `windows#driver`, `passenger`, `rearLeft`, `rearRight` | String | `closed`, `open`, … per window |
+| `windows#driver`, `passenger`, `rearLeft`, `rearRight` | String | `close`, `open`, `partialOpen` or `unknown` per window |
 | `lights#hazard`, `tail`, `head` | Switch | Lights left on |
 | `health#warnings` | String | The warnings behind the count, in words ("Tire Pressure Warning System"), or `none` |
 | `health#warningCodes` / `health#severity` | String / Number | Codes and the worst severity |
@@ -93,13 +93,14 @@ e-mail and password.
 
 | Channel | Type | Description |
 |----|----|----|
-| `control#refresh` | Switch | ON: wake the car for a fresh state of charge and door state; polled again 45 s later |
+| `control#refresh` | Switch | ON: wake the car for a fresh state of charge and door state; the bZ4X answers within about 10 s, polled again 45 s later |
 | `control#lock` | Switch | ON locks, OFF unlocks — mirrors `status#locked` |
 | `control#climate` | Switch | ON starts the remote climate with the setpoints and options below, OFF stops it |
 | `control#climateTemperature` / `climateDuration` | Number | Target and minutes for the next climate start (seeded from the car's saved setting) |
 | `control#chargeNow` | Switch | ON: start charging now while plugged in |
+| `control#chargeReservation` | String | Advanced, **not tried on a car yet**: the next single charge, a start (`SUNDAY 03:00`) **or** an end (`SUNDAY end 07:00`). Since 1.9.14 a window (`SUNDAY 03:00-07:00`) is no longer accepted |
 | `control#hazardLights` / `horn` / `findVehicle` | Switch | Hazard lights, horn once, flash the lights |
-| `control#lastCommandResult` | String | Last command and the cloud's return code, e.g. `door-lock: 000000 (Success)` |
+| `control#lastCommandResult` | String | Last command and the cloud's return code, e.g. `door-lock: 000000 (Success)` - replaced by `climate-start: refused by the car (…)` when the car says no |
 
 **Created only when the car reports the capability** (thing property `capabilities`): `control#trunkLock`, `buzzer`,
 `engine`, `headlights`, `windowsOpen`, `windowsClose`, `ventilation`, and the climate options `defrostFront`,
@@ -109,7 +110,8 @@ like the app's climate schedule settings.
 
 Every command is acknowledged by the cloud (return code `000000` = accepted) and followed by a confirming poll 45 s
 later, so the state channels show what the car actually did. A car may refuse: a lock with the key fob inside is
-accepted by the cloud and refused by the car, and the reason appears on `notifications#latest`.
+accepted by the cloud and refused by the car. The reason appears on `notifications#latest`, and when it arrives within
+15 minutes also on `control#lastCommandResult`.
 
 ---
 
@@ -150,8 +152,9 @@ page that draws the newest trip from `trips#latestRoute` as a webview.
 The cloud holds what the car last sent. Parked and asleep, the car sends nothing, so values keep their timestamp
 (see the `lastUpdate` channels). Position and trips arrive when the car is parked after a drive. While charging the
 car reports by itself now and then; `wakeWhileCharging` asks it for a fresh state of charge more often, and
-`control#refresh` does the same on demand. Every wake reaches the car's modem over the mobile network and draws on
-its 12 V battery — that is why the binding never wakes the car on every poll, and why you should not automate the
+`control#refresh` does the same on demand. Since 1.9.14 both use the app's present route: over a night charge the test
+car answered 29 of 29 wakes within 8-11 s, where it could stay silent for hours on the old one. Every wake reaches the car's modem
+over the mobile network and draws on its 12 V battery — that is why the binding never wakes the car on every poll, and why you should not automate the
 refresh every minute.
 
 If `location#position` never changes and the app says *"Vehicle location is currently unavailable because you have
@@ -164,11 +167,13 @@ Turn location sharing on in the car's multimedia settings, then `control#refresh
 
 - **Toyota bZ4X 2025** (Denmark): login, discovery, all reads (battery, telemetry, location, status, per-door /
   window / light, health, climate, notifications), the capability channels the car reports (trunk, buzzer, defrost,
-  seat and steering heaters appeared; engine, headlights and windows did not), the wake, and `lock` — including
-  the car refusing it with the key fob inside, reported on `notifications#latest`.
-- Trips and service history follow pytoyoda's model; the test car had no trips in the cloud when this was released.
-- Unlock, hazard, horn, find, climate start/stop and options, charge now, charge reservation, trunk and buzzer use
-  the same request shape as the app and are not yet exercised on a car.
+  seat and steering heaters appeared; engine, headlights and windows did not), and the wake.
+- **Commands the bZ4X has carried out and confirmed:** lock, unlock, trunk lock and unlock, climate start and stop, horn,
+  hazard lights on (they go off by themselves). It has also refused some, with the reason shown: lock with the key fob
+  inside, climate with the doors unlocked, charge now without a charging plan in the car.
+- **Trips with their route, and the service history:** read every day (118 trips in the last 30 days).
+- **Not offered by this car:** find vehicle and hazard lights off - the cloud answers `CTP-REMOTE-40006`.
+- **Not confirmed on a car yet:** charge reservation, buzzer, and a charge now that the car accepts.
 
 **If you own a different Toyota, Lexus or Subaru, please post what works** — model, year and the `capabilities`
 thing property are all that is needed to extend the binding.
