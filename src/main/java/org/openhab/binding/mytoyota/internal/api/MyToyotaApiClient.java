@@ -62,7 +62,13 @@ import com.google.gson.JsonParser;
 @NonNullByDefault
 public class MyToyotaApiClient {
 
-    private static final String CLIENT_VERSION = "2.14.0";
+    /**
+     * The app version we present ourselves as. Since 2026-12-16 the gateway refuses old ones
+     * (403 "2.14.0 is not allowed"); pytoyoda #379 found 2.26.1 the lowest accepted.
+     */
+    static final String CLIENT_VERSION = "2.26.1";
+    /** Required by the gateway since 2026-12-16: 403 "Missing required field: x-osname" without it. */
+    static final String CLIENT_OS = "Android";
     private static final String API_KEY = "tTZipv6liF74PwMfk9Ed68AQ0bISswwf3iHQdqcF";
     private static final String API_BASE_URL = "https://ctpa-oneapi.tceu-ctp-prd.toyotaconnectedeurope.io";
     private static final String LOGIN_BASE = "https://b2c-login.toyota-europe.com";
@@ -334,8 +340,11 @@ public class MyToyotaApiClient {
 
     private HttpRequest buildApiRequest(String method, String endpoint, @Nullable String vin,
             @Nullable JsonObject body) throws MyToyotaApiException {
-        String token = accessToken;
-        String userId = uuid;
+        return buildApiRequest(method, endpoint, vin, body, accessToken, uuid);
+    }
+
+    HttpRequest buildApiRequest(String method, String endpoint, @Nullable String vin, @Nullable JsonObject body,
+            @Nullable String token, @Nullable String userId) throws MyToyotaApiException {
         if (token == null || userId == null) {
             throw new MyToyotaApiException("Not logged in");
         }
@@ -343,6 +352,7 @@ public class MyToyotaApiClient {
                 .timeout(Duration.ofSeconds(60)).header("x-api-key", API_KEY).header("API_KEY", API_KEY)
                 .header("x-guid", userId).header("guid", userId).header("x-client-ref", hmacSha256(CLIENT_VERSION, userId))
                 .header("x-correlationid", UUID.randomUUID().toString()).header("x-appversion", CLIENT_VERSION)
+                .header("x-osname", CLIENT_OS)
                 .header("x-channel", "ONEAPP").header("x-brand", brand).header("x-region", "EU")
                 .header("x-user-region", "EU").header("authorization", "Bearer " + token)
                 .header("user-agent", "okhttp/4.10.0").header("accept", "application/json");
