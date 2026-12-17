@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.15 — 2026-12-17
+
+**Everybody needs this one: without it nothing works.** On 2026-12-16, about 17:00 CET, Toyota's gateway began to
+refuse every read and every remote command of 1.9.14 and older with `403 APIGW-403`.
+
+- **Every request says which system the app runs on** (`x-osname: Android`); without it the answer is
+  "Missing required field: x-osname" (pytoyoda #378).
+- **The app version we present is 2.26.1** (was 2.14.0, now "not allowed"); 2.26.1 is the lowest the gateway
+  takes (found by pytoyoda #379).
+- Nothing to change in things or items. Unit tests: `GatewayHeadersTest`.
+
 ## 1.9.14 — 2026-12-11
 
 After a pass through pytoyoda 6.1.0-7.0.3 (December 2026).

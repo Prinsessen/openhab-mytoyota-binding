@@ -17,7 +17,7 @@ lights, trunk, and, per car, whatever else it reports it can do.
 > same fix as pytoyoda; check there first when a channel stops updating, and
 > open an issue here.
 
-Requires openHAB 5.x. Built and tested on openHAB 5.1 with a 2025 bZ4X in
+Requires openHAB 5.x. Built and tested on openHAB 5.2 with a 2025 bZ4X in
 Denmark; see [What is verified](#what-is-verified) before relying on a command.
 
 ---
@@ -47,6 +47,7 @@ older JAR, remove it first.
 
 | release | file | sha256 |
 |---|---|---|
+| 1.9.15 | `org.openhab.binding.mytoyota-1.9.15.jar` | `c4ba3400cc6d9bb08959eecca4848bf7be132575c3041abdd6e2451fa9c59eb3` |
 | 1.9.14 | `org.openhab.binding.mytoyota-1.9.14.jar` | `fe8c7c84843f320df3530eaca97ced296f49a8a07c36dbbd342868ef523df8b2` |
 | 1.9.13 | `org.openhab.binding.mytoyota-1.9.13.jar` | `ef9bc0e9d967de597372c019abf8bb9653e4e9cbf9ff20ad0c7fc9c8cf2d254b` |
 | 1.9.12 | `org.openhab.binding.mytoyota-1.9.12.jar` | `e98abfbe44a2c0f90269386b41bb85ae361059c4b8f98c53bac75320c64646d2` |
@@ -419,7 +420,7 @@ different colours. Copy it to openHAB's `html/` folder and embed it with
 | login, discovery, all reads (battery, telemetry, location, status, doors/windows/lights, health, climate, notifications) | verified |
 | capability channels created from the car's flags | verified (trunk, buzzer, defrost, seat and steering heaters appeared; engine, headlights, windows did not) |
 | wake (`control#refresh`, `wakeWhileCharging`) | verified: 29 of 29 wakes over a night charge answered within 8-11 s (1.9.14), door state within 15 s |
-| `control#lock` | verified, including the car refusing it with the key fob inside, reported on `notifications#latest` |
+| `control#lock` | verified (again on 1.9.15, 2026-12-17: the car confirmed within a minute), including the car refusing it with the key fob inside, reported on `notifications#latest` |
 | trips with the route, service history | verified: 118 trips in 30 days; 12 of the newest 13 came with a route |
 | unlock, `control#trunkLock` both ways, climate start and stop, horn, hazard lights on | verified: carried out and confirmed by the car's own message. The hazard lights go off by themselves |
 | hazard lights off, find vehicle | not offered by this car: the cloud answers `CTP-REMOTE-40006` |
@@ -441,6 +442,7 @@ Please report what works on your model, with the `capabilities` property.
 | symptom | cause and fix |
 |---|---|
 | bridge OFFLINE "Login failed: user not found" / "authenticate returned 401" | wrong e-mail or password. The bridge retries every 10 minutes |
+| bridge OFFLINE, or every read and command fails, with `403 APIGW-403` "Missing required field: x-osname" or "2.14.0 is not allowed" | Toyota's gateway refuses 1.9.14 and older since 2026-12-16. Update to 1.9.15 or newer. The same words with a newer version number mean Toyota has raised the bar again: please open an issue |
 | bridge OFFLINE "429" or "5xx" | Toyota's gateway rate-limits; the binding retries with 2, 4, 8 s pauses and reports the last answer. Wait |
 | vehicle OFFLINE "VIN must have 17 characters" | check the VIN, or use discovery |
 | values never change | the car is asleep; look at `*#lastUpdate`. Use `control#refresh` once |

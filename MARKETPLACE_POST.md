@@ -4,7 +4,7 @@
 | type | binding |
 | author | Nanna Agesen |
 | version range | \[5.0.0;6.0.0) |
-| download | [org.openhab.binding.mytoyota-1.9.14.jar](https://github.com/Prinsessen/openhab-mytoyota-binding/releases/download/v1.9.14/org.openhab.binding.mytoyota-1.9.14.jar) |
+| download | [org.openhab.binding.mytoyota-1.9.15.jar](https://github.com/Prinsessen/openhab-mytoyota-binding/releases/download/v1.9.15/org.openhab.binding.mytoyota-1.9.15.jar) |
 
 # MyToyota Binding — Toyota, Lexus and Subaru (Europe)
 
@@ -14,6 +14,10 @@ the messages the app shows, and the remote commands the app offers — lock, cli
 horn, lights, trunk, and per car whatever else it reports it can do.
 **No developer registration, no API key of your own: the binding logs in exactly like the app**, with your MyToyota
 e-mail and password.
+
+> **Update to 1.9.15 (2026-12-17).** Since 2026-12-16 Toyota's gateway refuses every request from 1.9.14 and older
+> (`403`, "Missing required field: x-osname"): no new values, no lock, no climate. 1.9.15 fixes it; nothing to change in
+> your things or items.
 
 > **Note:** Toyota publishes no API. The binding speaks the protocol of the mobile app, as documented by the
 > [pytoyoda](https://github.com/pytoyoda/pytoyoda) project. Europe only (Toyota Connected Services Europe); Lexus
@@ -182,12 +186,12 @@ thing property are all that is needed to extend the binding.
 
 ## Resources
 
-* **Download JAR:** [org.openhab.binding.mytoyota-1.9.14.jar](https://github.com/Prinsessen/openhab-mytoyota-binding/releases/download/v1.9.14/org.openhab.binding.mytoyota-1.9.14.jar)
+* **Download JAR:** [org.openhab.binding.mytoyota-1.9.15.jar](https://github.com/Prinsessen/openhab-mytoyota-binding/releases/download/v1.9.15/org.openhab.binding.mytoyota-1.9.15.jar)
 * **Source Code:** [github.com/Prinsessen/openhab-mytoyota-binding](https://github.com/Prinsessen/openhab-mytoyota-binding)
 * **Full Documentation:** [README.md](https://github.com/Prinsessen/openhab-mytoyota-binding/blob/main/README.md)
 * **Examples:** [examples/](https://github.com/Prinsessen/openhab-mytoyota-binding/tree/main/examples)
 * **Changelog:** [CHANGELOG.md](https://github.com/Prinsessen/openhab-mytoyota-binding/blob/main/CHANGELOG.md)
-* **Release:** [v1.9.14 — MyToyota Binding 1.9.14](https://github.com/Prinsessen/openhab-mytoyota-binding/releases/tag/v1.9.14)
+* **Release:** [v1.9.15 — MyToyota Binding 1.9.15](https://github.com/Prinsessen/openhab-mytoyota-binding/releases/tag/v1.9.15)
 * **License:** EPL-2.0
 
 ---
